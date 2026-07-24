@@ -1,0 +1,730 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>RetinaVision AI — CVD Detection from Retinal Fundus</title>
+  <meta name="description" content="Advanced AI-powered cardiovascular disease detection using retinal fundus imaging and patient biometrics. Early screening for heart disease through the eyes." />
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800;900&family=Outfit:wght@300;400;500;600;700;800&display=swap" rel="stylesheet">
+  <link rel="icon" type="image/svg+xml" href="/vite.svg" />
+</head>
+<body>
+  <!-- 3D Background Canvas -->
+  <canvas id="bg-canvas"></canvas>
+
+  <!-- Loader -->
+  <div id="loader">
+    <div class="loader-ring">
+      <div class="loader-eye">
+        <svg viewBox="0 0 100 100" width="80" height="80">
+          <circle cx="50" cy="50" r="40" fill="none" stroke="url(#loaderGrad)" stroke-width="2" opacity="0.5"/>
+          <circle cx="50" cy="50" r="20" fill="none" stroke="url(#loaderGrad)" stroke-width="1.5" opacity="0.3"/>
+          <circle cx="50" cy="50" r="8" fill="url(#loaderGrad)"/>
+          <defs>
+            <radialGradient id="loaderGrad"><stop offset="0%" stop-color="#00f0ff"/><stop offset="100%" stop-color="#7c3aed"/></radialGradient>
+          </defs>
+        </svg>
+      </div>
+    </div>
+    <p class="loader-text">Initializing RetinaVision AI…</p>
+  </div>
+
+  <!-- Navigation -->
+  <nav id="navbar">
+    <div class="nav-container">
+      <a href="#" class="nav-logo" id="nav-logo">
+        <svg viewBox="0 0 36 36" width="36" height="36" class="logo-icon">
+          <circle cx="18" cy="18" r="16" fill="none" stroke="url(#logoGrad)" stroke-width="1.5"/>
+          <circle cx="18" cy="18" r="9" fill="none" stroke="url(#logoGrad)" stroke-width="1"/>
+          <circle cx="18" cy="18" r="4" fill="url(#logoGrad)"/>
+          <line x1="18" y1="2" x2="18" y2="8" stroke="url(#logoGrad)" stroke-width="0.5" opacity="0.5"/>
+          <line x1="18" y1="28" x2="18" y2="34" stroke="url(#logoGrad)" stroke-width="0.5" opacity="0.5"/>
+          <line x1="2" y1="18" x2="8" y2="18" stroke="url(#logoGrad)" stroke-width="0.5" opacity="0.5"/>
+          <line x1="28" y1="18" x2="34" y2="18" stroke="url(#logoGrad)" stroke-width="0.5" opacity="0.5"/>
+          <defs><linearGradient id="logoGrad" x1="0%" y1="0%" x2="100%" y2="100%"><stop offset="0%" stop-color="#00f0ff"/><stop offset="100%" stop-color="#7c3aed"/></linearGradient></defs>
+        </svg>
+        <span>RetinaVision<span class="accent">AI</span></span>
+      </a>
+      <div class="nav-links">
+        <a href="#hero" class="nav-link active" data-section="hero">Home</a>
+        <a href="#about" class="nav-link" data-section="about">How It Works</a>
+        <a href="#upload" class="nav-link" data-section="upload">Analysis</a>
+        <a href="#footer" class="nav-link" data-section="footer">Contact</a>
+      </div>
+      <button class="nav-cta" id="nav-cta">Start Screening</button>
+      <button class="mobile-toggle" id="mobile-toggle" aria-label="Toggle menu">
+        <span></span><span></span><span></span>
+      </button>
+    </div>
+  </nav>
+
+  <!-- Mobile Menu -->
+  <div class="mobile-menu" id="mobile-menu">
+    <a href="#hero" class="mobile-link">Home</a>
+    <a href="#about" class="mobile-link">How It Works</a>
+    <a href="#upload" class="mobile-link">Analysis</a>
+    <a href="#footer" class="mobile-link">Contact</a>
+    <button class="nav-cta mobile-cta">Start Screening</button>
+  </div>
+
+  <main id="main-content">
+
+    <!-- Hero Section -->
+    <section id="hero" class="section hero-section">
+      <div class="hero-content">
+        <div class="hero-badge" id="hero-badge">
+          <span class="badge-dot"></span>
+          AI-Powered Cardiovascular Screening
+        </div>
+        <h1 id="hero-title">
+          Detect Heart Disease<br/>
+          <span class="gradient-text">Through Your Eyes</span>
+        </h1>
+        <p class="hero-subtitle" id="hero-subtitle">
+          Our cutting-edge AI analyzes retinal fundus images combined with patient biometrics 
+          to predict cardiovascular disease risk with remarkable accuracy.
+        </p>
+        <div class="hero-actions" id="hero-actions">
+          <a href="#upload" class="btn btn-primary">
+            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"/><circle cx="12" cy="12" r="3"/></svg>
+            Begin Analysis
+          </a>
+          <a href="#features" class="btn btn-ghost">
+            Learn More
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M5 12h14m-7-7 7 7-7 7"/></svg>
+          </a>
+        </div>
+        <div class="hero-stats" id="hero-stats">
+          <div class="stat-item">
+            <div class="stat-value">
+              <span class="stat-number" data-target="80000">0</span><span class="stat-suffix">+</span>
+            </div>
+            <span class="stat-label">Patient Dataset (80k+)</span>
+          </div>
+          <div class="stat-divider"></div>
+          <div class="stat-item">
+            <div class="stat-value">
+              <span class="stat-number" data-target="100">0</span><span class="stat-suffix">%</span>
+            </div>
+            <span class="stat-label">Automated PDF Reports</span>
+          </div>
+          <div class="stat-divider"></div>
+          <div class="stat-item">
+            <div class="stat-value">
+              <span class="stat-prefix">&lt; </span><span class="stat-number" data-target="3">0</span><span class="stat-suffix">s</span>
+            </div>
+            <span class="stat-label">Analysis Speed</span>
+          </div>
+        </div>
+      </div>
+      <div class="hero-visual" id="hero-visual">
+        <div class="eye-scanner">
+          <div class="scanner-ring ring-1"></div>
+          <div class="scanner-ring ring-2"></div>
+          <div class="scanner-ring ring-3"></div>
+          <div class="scanner-core">
+            <svg viewBox="0 0 200 200" width="200" height="200">
+              <circle cx="100" cy="100" r="80" fill="none" stroke="rgba(0,240,255,0.15)" stroke-width="1"/>
+              <circle cx="100" cy="100" r="60" fill="none" stroke="rgba(0,240,255,0.2)" stroke-width="1"/>
+              <circle cx="100" cy="100" r="40" fill="none" stroke="rgba(0,240,255,0.3)" stroke-width="1.5"/>
+              <circle cx="100" cy="100" r="20" fill="rgba(0,240,255,0.1)" stroke="rgba(0,240,255,0.5)" stroke-width="1"/>
+              <circle cx="100" cy="100" r="6" fill="#00f0ff"/>
+              <!-- Blood vessel lines -->
+              <path d="M100 60 Q110 75 105 85 Q98 90 100 100" fill="none" stroke="rgba(255,80,80,0.6)" stroke-width="1.5"/>
+              <path d="M100 60 Q88 72 92 82 Q96 90 100 100" fill="none" stroke="rgba(255,80,80,0.4)" stroke-width="1"/>
+              <path d="M140 100 Q125 105 115 102 Q108 100 100 100" fill="none" stroke="rgba(255,80,80,0.6)" stroke-width="1.5"/>
+              <path d="M140 100 Q128 92 118 95 Q110 98 100 100" fill="none" stroke="rgba(255,80,80,0.4)" stroke-width="1"/>
+              <path d="M60 100 Q75 95 85 98 Q92 100 100 100" fill="none" stroke="rgba(255,80,80,0.6)" stroke-width="1.5"/>
+              <path d="M60 100 Q72 108 82 105 Q90 102 100 100" fill="none" stroke="rgba(255,80,80,0.4)" stroke-width="1"/>
+              <path d="M100 140 Q108 125 105 115 Q102 108 100 100" fill="none" stroke="rgba(255,80,80,0.5)" stroke-width="1.2"/>
+              <path d="M100 140 Q92 128 95 118 Q98 110 100 100" fill="none" stroke="rgba(255,80,80,0.4)" stroke-width="1"/>
+            </svg>
+          </div>
+          <div class="scan-line"></div>
+        </div>
+        <div class="floating-card card-1">
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#00f0ff" stroke-width="2" class="pulse-icon"><path d="M22 12h-4l-3 9L9 3l-3 9H2"/></svg>
+          <span>Heart Rate: <strong id="hero-heart-rate">72 bpm</strong></span>
+        </div>
+        <div class="floating-card card-2">
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#a78bfa" stroke-width="2" class="pulse-icon"><path d="M12 2a10 10 0 0110 10c0 5.52-4.48 10-10 10S2 17.52 2 12 6.48 2 12 2z"/><path d="M12 6v6l4 2"/></svg>
+          <span>BP: <strong id="hero-bp">120/80</strong></span>
+        </div>
+        <div class="floating-card card-3">
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#34d399" stroke-width="2" class="pulse-icon"><path d="M9 12l2 2 4-4"/><circle cx="12" cy="12" r="10"/></svg>
+          <span>AI Confidence: <strong id="hero-confidence">97%</strong></span>
+        </div>
+      </div>
+      <div class="scroll-indicator" id="scroll-indicator">
+        <div class="mouse">
+          <div class="wheel"></div>
+        </div>
+        <span>Scroll to explore</span>
+      </div>
+    </section>
+
+    <!-- Features Section -->
+    <section id="features" class="section features-section">
+      <div class="section-header">
+        <span class="section-tag">Why RetinaVision AI</span>
+        <h2 class="section-title">Revolutionary <span class="gradient-text">CVD Screening</span></h2>
+        <p class="section-desc">Our AI combines retinal imaging with clinical data for comprehensive cardiovascular risk assessment.</p>
+      </div>
+      <div class="features-grid">
+        <div class="feature-card" data-aos="fade-up">
+          <div class="feature-icon">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5"><path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"/><circle cx="12" cy="12" r="3"/></svg>
+          </div>
+          <h3>Retinal Fundus Analysis</h3>
+          <p>Deep learning models analyze the microvasculature of retinal images to detect early signs of cardiovascular disease.</p>
+        </div>
+        <div class="feature-card" data-aos="fade-up" data-delay="100">
+          <div class="feature-icon icon-purple">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5"><path d="M16 21v-2a4 4 0 00-4-4H5a4 4 0 00-4 4v2"/><circle cx="8.5" cy="7" r="4"/><path d="M20 8v6m3-3h-6"/></svg>
+          </div>
+          <h3>Patient Biometrics</h3>
+          <p>Integrates age, gender, blood pressure, cholesterol, and lifestyle data for a holistic cardiovascular risk profile.</p>
+        </div>
+        <div class="feature-card" data-aos="fade-up" data-delay="200">
+          <div class="feature-icon icon-green">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5"><path d="M22 12h-4l-3 9L9 3l-3 9H2"/></svg>
+          </div>
+          <h3>Real-time Prediction</h3>
+          <p>Get instant CVD risk scores powered by our neural network trained on thousands of verified medical records.</p>
+        </div>
+        <div class="feature-card" data-aos="fade-up" data-delay="300">
+          <div class="feature-icon icon-rose">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5"><path d="M12 22c5.52 0 10-4.48 10-10S17.52 2 12 2 2 6.48 2 12s4.48 10 10 10z"/><path d="M9.09 9a3 3 0 015.83 1c0 2-3 3-3 3"/><circle cx="12" cy="17" r=".5"/></svg>
+          </div>
+          <h3>Non-Invasive Testing</h3>
+          <p>No blood draw required. A simple retinal photograph combined with basic health info is all you need.</p>
+        </div>
+        <div class="feature-card" data-aos="fade-up" data-delay="400">
+          <div class="feature-icon icon-amber">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5"><rect x="3" y="11" width="18" height="11" rx="2" ry="2"/><path d="M7 11V7a5 5 0 0110 0v4"/></svg>
+          </div>
+          <h3>Secure & Private</h3>
+          <p>All patient data is encrypted end-to-end. Your medical information never leaves our secure processing pipeline.</p>
+        </div>
+        <div class="feature-card" data-aos="fade-up" data-delay="500">
+          <div class="feature-icon icon-sky">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5"><path d="M14 2H6a2 2 0 00-2 2v16a2 2 0 002 2h12a2 2 0 002-2V8z"/><path d="M14 2v6h6"/><path d="M16 13H8m8 4H8m2-8H8"/></svg>
+          </div>
+          <h3>Detailed Reports</h3>
+          <p>Receive comprehensive reports with risk breakdowns, recommendations, and exportable medical summaries.</p>
+        </div>
+      </div>
+    </section>
+
+    <section id="upload" class="section upload-section">
+      <div class="section-header">
+        <span class="section-tag">AI Analysis</span>
+        <h2 class="section-title">Upload & <span class="gradient-text">Analyze</span></h2>
+        <p class="section-desc">Upload a retinal fundus image and provide patient information for comprehensive CVD screening.</p>
+      </div>
+
+      <div class="upload-container">
+        <div class="step-indicator">
+          <div class="step active" data-step="1">
+            <div class="step-circle">1</div>
+            <span>Upload Image</span>
+          </div>
+          <div class="step-line"></div>
+          <div class="step" data-step="2">
+            <div class="step-circle">2</div>
+            <span>Patient Info</span>
+          </div>
+          <div class="step-line"></div>
+          <div class="step" data-step="3">
+            <div class="step-circle">3</div>
+            <span>Analysis</span>
+          </div>
+        </div>
+
+        <div class="form-step active" id="step-1">
+          <div class="upload-zone" id="upload-zone">
+            <div class="upload-icon">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" width="48" height="48">
+                <path d="M21 15v4a2 2 0 01-2 2H5a2 2 0 01-2-2v-4"/>
+                <polyline points="17 8 12 3 7 8"/>
+                <line x1="12" y1="3" x2="12" y2="15"/>
+              </svg>
+            </div>
+            <h3>Drop Retinal Fundus Image Here</h3>
+            <p>or click to browse files</p>
+            <span class="upload-formats">Supports: JPG, PNG, DICOM · Max 10MB</span>
+            <input type="file" id="file-input" accept="image/*" hidden />
+          </div>
+
+          <div class="preview-zone hidden" id="preview-zone">
+            <div class="preview-image-wrap">
+              <img id="preview-image" alt="Retinal fundus preview" />
+              <div class="preview-overlay">
+                <div class="scan-grid"></div>
+              </div>
+            </div>
+            <div class="preview-info">
+              <p id="file-name"></p>
+              <p id="file-size"></p>
+              <button class="btn btn-ghost btn-sm" id="remove-file">
+                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
+                Remove
+              </button>
+            </div>
+          </div>
+
+          <div class="form-actions" style="justify-content:center; gap:16px; flex-wrap:wrap;">
+            <button class="btn btn-primary btn-block" id="next-step-1" disabled>
+              Continue to Patient Info
+              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M5 12h14m-7-7 7 7-7 7"/></svg>
+            </button>
+            <button class="btn btn-ghost" id="open-streamlit-btn" type="button" style="display: none;">
+              Open Streamlit App
+            </button>
+          </div>
+        </div>
+
+        <div class="form-step" id="step-2">
+          <form id="patient-form" class="patient-form">
+
+            <div class="form-row">
+              <div class="form-group">
+                <label for="patient-age">Age (years)</label>
+                <div class="stepper">
+                  <button type="button" class="stepper-btn" data-target="patient-age" data-step="1" data-op="-">−</button>
+                  <input type="number" id="patient-age" value="55" min="18" max="120" required />
+                  <button type="button" class="stepper-btn" data-target="patient-age" data-step="1" data-op="+">+</button>
+                </div>
+                <span class="error-message" id="error-patient-age"></span>
+              </div>
+              <div class="form-group">
+                <label for="patient-gender">Gender</label>
+                <select id="patient-gender" required>
+                  <option value="2">Male</option>
+                  <option value="1" selected>Female</option>
+                </select>
+                <span class="error-message" id="error-patient-gender"></span>
+              </div>
+            </div>
+
+            <div class="form-row">
+              <div class="form-group">
+                <label for="patient-height">Height (cm)</label>
+                <div class="stepper">
+                  <button type="button" class="stepper-btn" data-target="patient-height" data-step="1" data-op="-">−</button>
+                  <input type="number" id="patient-height" value="170" min="100" max="250" required />
+                  <button type="button" class="stepper-btn" data-target="patient-height" data-step="1" data-op="+">+</button>
+                </div>
+                <span class="error-message" id="error-patient-height"></span>
+              </div>
+              <div class="form-group">
+                <label for="patient-weight">Weight (kg)</label>
+                <div class="stepper">
+                  <button type="button" class="stepper-btn" data-target="patient-weight" data-step="0.5" data-op="-">−</button>
+                  <input type="number" id="patient-weight" value="70" min="20" max="300" step="0.5" required />
+                  <button type="button" class="stepper-btn" data-target="patient-weight" data-step="0.5" data-op="+">+</button>
+                </div>
+                <span class="error-message" id="error-patient-weight"></span>
+              </div>
+            </div>
+
+            <div class="form-row">
+              <div class="form-group">
+                <label for="bp-systolic">Systolic BP (ap_hi)</label>
+                <div class="stepper">
+                  <button type="button" class="stepper-btn" data-target="bp-systolic" data-step="1" data-op="-">−</button>
+                  <input type="number" id="bp-systolic" value="120" min="70" max="250" required />
+                  <button type="button" class="stepper-btn" data-target="bp-systolic" data-step="1" data-op="+">+</button>
+                </div>
+                <span class="error-message" id="error-bp-systolic"></span>
+              </div>
+              <div class="form-group">
+                <label for="bp-diastolic">Diastolic BP (ap_lo)</label>
+                <div class="stepper">
+                  <button type="button" class="stepper-btn" data-target="bp-diastolic" data-step="1" data-op="-">−</button>
+                  <input type="number" id="bp-diastolic" value="80" min="40" max="150" required />
+                  <button type="button" class="stepper-btn" data-target="bp-diastolic" data-step="1" data-op="+">+</button>
+                </div>
+                <span class="error-message" id="error-bp-diastolic"></span>
+              </div>
+            </div>
+
+            <div class="form-row">
+              <div class="form-group">
+                <label for="cholesterol">Cholesterol</label>
+                <select id="cholesterol" required>
+                  <option value="1" selected>1 — Normal</option>
+                  <option value="2">2 — Above normal</option>
+                  <option value="3">3 — Well above normal</option>
+                </select>
+                <span class="error-message" id="error-cholesterol"></span>
+              </div>
+              <div class="form-group">
+                <label for="glucose">Glucose</label>
+                <select id="glucose" required>
+                  <option value="1" selected>1 — Normal</option>
+                  <option value="2">2 — Above normal</option>
+                  <option value="3">3 — Well above normal</option>
+                </select>
+                <span class="error-message" id="error-glucose"></span>
+              </div>
+            </div>
+
+            <div class="form-row">
+              <div class="form-group">
+                <label for="smoke">Smoke</label>
+                <select id="smoke" required>
+                  <option value="0" selected>No</option>
+                  <option value="1">Yes</option>
+                </select>
+                <span class="error-message" id="error-smoke"></span>
+              </div>
+              <div class="form-group">
+                <label for="alcohol">Alcohol</label>
+                <select id="alcohol" required>
+                  <option value="0" selected>No</option>
+                  <option value="1">Yes</option>
+                </select>
+                <span class="error-message" id="error-alcohol"></span>
+              </div>
+            </div>
+
+            <div class="form-row">
+              <div class="form-group">
+                <label for="active">Active</label>
+                <select id="active" required>
+                  <option value="0" selected>No</option>
+                  <option value="1">Yes</option>
+                </select>
+                <span class="error-message" id="error-active"></span>
+              </div>
+            </div>
+
+            <div class="form-actions">
+              <button type="button" class="btn btn-ghost" id="prev-step-2">
+                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M19 12H5m7-7-7 7 7 7"/></svg>
+                Back
+              </button>
+              <button type="submit" class="btn btn-primary" id="submit-analysis">
+                <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polygon points="13 2 3 14 12 14 11 22 21 10 12 10 13 2"/></svg>
+                Run both models
+              </button>
+            </div>
+          </form>
+        </div>
+
+        <div class="form-step" id="step-3">
+          <div class="analyzing-animation" id="analyzing-view">
+            <div class="analyzing-eye">
+              <div class="analyzing-ring r1"></div>
+              <div class="analyzing-ring r2"></div>
+              <div class="analyzing-ring r3"></div>
+              <div class="analyzing-core-circle"></div>
+            </div>
+            <div class="analyzing-text">
+              <h3 id="analyzing-status">Analyzing Retinal Image…</h3>
+              <div class="progress-bar">
+                <div class="progress-fill" id="progress-fill"></div>
+              </div>
+              <p class="analyzing-detail" id="analyzing-detail">Preprocessing fundus image…</p>
+            </div>
+          </div>
+          <div class="error-view hidden" id="analysis-error-view">
+            <div class="error-icon-wrap">
+              <svg viewBox="0 0 24 24" width="48" height="48" fill="none" stroke="var(--accent-red)" stroke-width="2">
+                <path d="M10.29 3.86L1.82 18a2 2 0 001.71 3h16.94a2 2 0 001.71-3L13.71 3.86a2 2 0 00-3.42 0z"/>
+                <line x1="12" y1="9" x2="12" y2="13"/>
+                <line x1="12" y1="17" x2="12.01" y2="17"/>
+              </svg>
+            </div>
+            <h3 id="error-title">Analysis Failed</h3>
+            <p id="error-message">An error occurred during analysis.</p>
+            <div class="error-actions-wrap" style="margin-top: 24px; display: flex; justify-content: center; gap: 16px;">
+              <button class="btn btn-primary" id="error-retry-btn">Retry</button>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <section id="results" class="section results-section">
+      <div class="section-header">
+        <span class="section-tag">Analysis Results</span>
+        <h2 class="section-title">CVD Risk <span class="gradient-text">Assessment</span></h2>
+      </div>
+      
+      <!-- Placeholder when no scan is run -->
+      <div id="results-placeholder" class="results-placeholder">
+        <div class="placeholder-card">
+          <div class="placeholder-icon">
+            <svg viewBox="0 0 24 24" width="48" height="48" fill="none" stroke="var(--text-muted)" stroke-width="1.5">
+              <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/>
+              <polyline points="14 2 14 8 20 8"/>
+              <line x1="16" y1="13" x2="8" y2="13"/>
+              <line x1="16" y1="17" x2="8" y2="17"/>
+              <polyline points="10 9 9 9 8 9"/>
+            </svg>
+          </div>
+          <h3>No Risk Profile Generated</h3>
+          <p>Upload an image and enter patient data to see results.</p>
+        </div>
+      </div>
+
+      <!-- Real results content, hidden by default -->
+      <div id="results-content" class="results-content hidden">
+        <!-- Medical Disclaimer Banner, visible BEFORE the risk score -->
+        <div class="medical-disclaimer-banner">
+          <div class="disclaimer-icon-wrap">
+            <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2">
+              <path d="M10.29 3.86L1.82 18a2 2 0 001.71 3h16.94a2 2 0 001.71-3L13.71 3.86a2 2 0 00-3.42 0z"/>
+              <line x1="12" y1="9" x2="12" y2="13"/>
+              <line x1="12" y1="17" x2="12.01" y2="17"/>
+            </svg>
+          </div>
+          <p><strong>Medical Disclaimer:</strong> This tool is for screening purposes only and does not constitute a medical diagnosis. Always consult a qualified healthcare provider.</p>
+        </div>
+
+        <div class="results-container">
+          <div class="result-main">
+            <div class="risk-gauge" id="risk-gauge">
+              <svg viewBox="0 0 200 120" class="gauge-svg">
+                <defs>
+                  <linearGradient id="gaugeGradient" x1="0%" y1="0%" x2="100%" y2="0%">
+                    <stop offset="0%" stop-color="#34d399"/>
+                    <stop offset="50%" stop-color="#fbbf24"/>
+                    <stop offset="100%" stop-color="#ef4444"/>
+                  </linearGradient>
+                </defs>
+                <path d="M20 100 A80 80 0 0 1 180 100" fill="none" stroke="rgba(255,255,255,0.08)" stroke-width="12" stroke-linecap="round"/>
+                <path d="M20 100 A80 80 0 0 1 180 100" fill="none" stroke="url(#gaugeGradient)" stroke-width="12" stroke-linecap="round" id="gauge-arc" stroke-dasharray="0 251.2"/>
+              </svg>
+              <div class="gauge-value">
+                <span class="gauge-number" id="gauge-number">0</span>
+                <span class="gauge-percent">%</span>
+              </div>
+              <span class="gauge-label" id="gauge-label">CVD Risk Score</span>
+            </div>
+            <div class="risk-level" id="risk-level">
+              <span class="risk-badge low">Low Risk</span>
+            </div>
+            <p class="risk-description" id="risk-description">
+              Based on the retinal fundus analysis and patient biometrics, the cardiovascular disease risk has been calculated.
+            </p>
+          </div>
+
+          <div class="result-details">
+            <div class="detail-card">
+              <h4>Retinal Analysis</h4>
+              <div class="detail-item">
+                <span>Vessel Tortuosity</span>
+                <div class="detail-bar"><div class="detail-fill" id="vessel-tortuosity" style="width:0%"></div></div>
+                <span class="detail-val" id="vessel-tortuosity-val"><span class="skeleton-text">Pending...</span></span>
+              </div>
+              <div class="detail-item">
+                <span>AV Ratio</span>
+                <div class="detail-bar"><div class="detail-fill" id="av-ratio" style="width:0%"></div></div>
+                <span class="detail-val" id="av-ratio-val"><span class="skeleton-text">Pending...</span></span>
+              </div>
+              <div class="detail-item">
+                <span>Optic Disc Health</span>
+                <div class="detail-bar"><div class="detail-fill green" id="optic-disc" style="width:0%"></div></div>
+                <span class="detail-val" id="optic-disc-val"><span class="skeleton-text">Pending...</span></span>
+              </div>
+              <div class="detail-item">
+                <span>Hemorrhage Detection</span>
+                <div class="detail-bar"><div class="detail-fill" id="hemorrhage" style="width:0%"></div></div>
+                <span class="detail-val" id="hemorrhage-val"><span class="skeleton-text">Pending...</span></span>
+              </div>
+            </div>
+            <div class="detail-card">
+              <h4>Risk Factors</h4>
+              <div class="factor-list" id="factor-list"></div>
+            </div>
+          </div>
+
+          <!-- Report section: Grad-CAM | SHAP | Diagnosis | Summary -->
+          <div id="report-section" class="report-section" style="display:none">
+
+            <!-- Card 1: Grad-CAM -->
+            <div class="report-card" id="gradcam-card">
+              <div class="report-card-header">
+                <span class="report-card-num">01</span>
+                <h4>Retinal Attention Map</h4>
+              </div>
+              <div class="gradcam-panels">
+                <div class="gradcam-panel">
+                  <span class="gradcam-label">Your Uploaded Image</span>
+                  <div class="gradcam-img-wrap">
+                    <img id="gradcam-original" alt="Original retinal image" />
+                  </div>
+                </div>
+                <div class="gradcam-divider"></div>
+                <div class="gradcam-panel">
+                  <span class="gradcam-label">Model Attention Heatmap</span>
+                  <div class="gradcam-img-wrap" id="gradcam-heatmap-wrap">
+                    <img id="gradcam-heatmap" alt="Grad-CAM heatmap overlay" />
+                    <div class="gradcam-unavailable hidden" id="gradcam-unavailable">Heatmap unavailable for this image</div>
+                  </div>
+                </div>
+              </div>
+              <p class="gradcam-caption">
+                Highlighted regions show which parts of the image most influenced the model&#39;s prediction.
+                This is a model-explainability visualization, not a diagnosis of a specific finding.
+              </p>
+            </div>
+
+            <!-- Card 2: SHAP feature contributions -->
+            <div class="report-card" id="shap-card">
+              <div class="report-card-header">
+                <span class="report-card-num">02</span>
+                <h4>Feature Contribution Analysis</h4>
+              </div>
+              <div id="shap-content" class="report-loading">Computing feature contributions…</div>
+            </div>
+
+            <!-- Card 3: Diagnosis -->
+            <div class="report-card" id="diagnosis-card">
+              <div class="report-card-header">
+                <span class="report-card-num">03</span>
+                <h4>AI-Assisted Diagnosis</h4>
+              </div>
+              <div id="diagnosis-content" class="report-loading">Generating clinical diagnosis…</div>
+            </div>
+
+            <!-- Card 4: Final summary -->
+            <div class="report-card" id="summary-card">
+              <div class="report-card-header">
+                <span class="report-card-num">04</span>
+                <h4>Clinical Summary</h4>
+              </div>
+              <div id="summary-content" class="report-loading">Generating summary…</div>
+            </div>
+
+          </div>
+
+          <!-- legacy hook kept for compatibility -->
+          <div id="diagnosis-section" class="diagnosis-section"></div>
+
+          <div class="result-actions">
+            <button class="btn btn-ghost" id="new-scan">
+              <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="23 4 23 10 17 10"/><path d="M20.49 15a9 9 0 11-2.12-9.36L23 10"/></svg>
+              New Scan
+            </button>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- About Section -->
+    <section id="about" class="section about-section">
+      <div class="section-header">
+        <span class="section-tag">About the Project</span>
+        <h2 class="section-title">How It <span class="gradient-text">Works</span></h2>
+      </div>
+      <div class="about-timeline">
+        <div class="timeline-item">
+          <div class="timeline-number">01</div>
+          <div class="timeline-content">
+            <h3>Capture</h3>
+            <p>A retinal fundus photograph is captured using a standard ophthalmoscope or fundus camera. The image reveals the blood vessel network within the eye.</p>
+          </div>
+        </div>
+        <div class="timeline-item">
+          <div class="timeline-number">02</div>
+          <div class="timeline-content">
+            <h3>Input Data</h3>
+            <p>Patient biometric data including age, gender, blood pressure, cholesterol, glucose levels, and lifestyle factors are recorded alongside the retinal image.</p>
+          </div>
+        </div>
+        <div class="timeline-item">
+          <div class="timeline-number">03</div>
+          <div class="timeline-content">
+            <h3>AI Analysis</h3>
+            <p>Our deep learning model — trained on validated CVD datasets — processes the retinal image and biometric features to compute a cardiovascular risk score.</p>
+          </div>
+        </div>
+        <div class="timeline-item">
+          <div class="timeline-number">04</div>
+          <div class="timeline-content">
+            <h3>Results</h3>
+            <p>A comprehensive risk assessment report is generated with the CVD probability, contributing factors, and personalized medical recommendations.</p>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- Patient Name Modal -->
+    <div class="modal-overlay hidden" id="patient-modal">
+      <div class="modal-content">
+        <div class="modal-header">
+          <svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="2" class="modal-icon">
+            <path d="M14 2H6a2 2 0 00-2 2v16a2 2 0 002 2h12a2 2 0 002-2V8z"/><path d="M14 2v6h6"/><path d="M16 13H8m8 4H8m2-8H8"/>
+          </svg>
+          <h3>Download PDF Report</h3>
+        </div>
+        <p class="modal-desc">Please enter the patient's name to be included in the personalized CVD risk assessment report.</p>
+        <div class="modal-input-group">
+          <label for="patient-name-input">Patient Name</label>
+          <input type="text" id="patient-name-input" class="modal-input" placeholder="e.g. John Doe" autocomplete="off" />
+        </div>
+        <div class="modal-actions">
+          <button class="btn btn-ghost" id="cancel-pdf-btn">Cancel</button>
+          <button class="btn btn-primary" id="confirm-pdf-btn">
+            Generate Report
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M5 12h14m-7-7 7 7-7 7"/></svg>
+          </button>
+        </div>
+      </div>
+    </div>
+
+  </main>
+
+  <!-- Footer -->
+  <footer id="footer">
+    <div class="footer-container">
+      <div class="footer-brand">
+        <a href="#" class="nav-logo">
+          <svg viewBox="0 0 36 36" width="32" height="32">
+            <circle cx="18" cy="18" r="16" fill="none" stroke="url(#logoGrad2)" stroke-width="1.5"/>
+            <circle cx="18" cy="18" r="9" fill="none" stroke="url(#logoGrad2)" stroke-width="1"/>
+            <circle cx="18" cy="18" r="4" fill="url(#logoGrad2)"/>
+            <defs><linearGradient id="logoGrad2" x1="0%" y1="0%" x2="100%" y2="100%"><stop offset="0%" stop-color="#00f0ff"/><stop offset="100%" stop-color="#7c3aed"/></linearGradient></defs>
+          </svg>
+          <span>RetinaVision<span class="accent">AI</span></span>
+        </a>
+        <p>AI-powered cardiovascular disease detection through retinal imaging. Transforming eye care into heart care.</p>
+        <p class="footer-disclaimer" style="margin-top: 16px; font-size: 0.75rem; color: var(--text-muted); line-height: 1.5; font-style: italic;">
+          <strong>Disclaimer:</strong> This tool is for screening purposes only and does not constitute a medical diagnosis. Always consult a qualified healthcare provider.
+        </p>
+      </div>
+      <div class="footer-links">
+        <div class="footer-col">
+          <h4>Product</h4>
+          <a href="#about">How It Works</a>
+          <a href="#upload">Screening</a>
+          <a href="#results">Results</a>
+        </div>
+        <div class="footer-col">
+          <h4>Support & Contact</h4>
+          <a href="mailto:support@retinavision.ai">support@retinavision.ai</a>
+          <a href="#">Help Center</a>
+          <a href="#">FAQ</a>
+        </div>
+        <div class="footer-col">
+          <h4>Legal</h4>
+          <a href="#">Privacy Policy</a>
+          <a href="#">Terms of Use</a>
+          <a href="#">Medical Disclaimer</a>
+        </div>
+      </div>
+    </div>
+    <div class="footer-bottom">
+      <p>&copy; 2026 RetinaVision AI. All rights reserved.</p>
+    </div>
+  </footer>
+
+  <script type="module" src="/main.js"></script>
+</body>
+</html>

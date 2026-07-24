@@ -1,0 +1,38 @@
+# Python cache
+__pycache__/
+*.py[cod]
+*.pyo
+.pytest_cache/
+.venv/
+venv/
+env/
+
+# IDE & OS
+.vscode/
+.idea/
+.DS_Store
+
+# Frontend build & dependencies
+node_modules/
+dist/
+
+# Large data and trained model artifacts
+cvd_models/
+cvd_model_improved.keras
+*.keras
+*.pkl
+*.joblib
+*.h5
+*.pt
+*.bin
+*.onnx
+
+# Dataset and output folders
+dataset/
+label DS/
+research papers/
+tabular_model_outputs/
+
+# Presentation files
+*.pptx
+
