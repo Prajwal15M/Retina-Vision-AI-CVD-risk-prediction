@@ -10,21 +10,21 @@ Additional inference-time explainability:
   POST /api/report/generate — PDF report combining all layers
 
 Run:
-    set PYTHONIOENCODING=utf-8
-    py -3.11 -m uvicorn app:app --host 127.0.0.1 --port 8001
+    $env:PYTHONIOENCODING = 'utf-8'
+    ../.venv/Scripts/python.exe -m uvicorn app:app --host 127.0.0.1 --port 8001
 """
 
 from pathlib import Path
-import io, traceback, tempfile, os, base64
+import io, json, traceback, tempfile, os, base64
 from typing import Optional
 
 import joblib
 import numpy as np
-from fastapi import FastAPI, File, Form, HTTPException, UploadFile, Request, BackgroundTasks
+from fastapi import FastAPI, File, Form, Query, HTTPException, UploadFile, Request, BackgroundTasks
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import JSONResponse, FileResponse
 
-from cvd_pipeline import predict_cvd, ValidationError, PipelineError, build_framingham_features
+from cvd_pipeline import predict_cvd, ValidationError, PipelineError, CVDEnsemble
 from gradcam_stub import make_gradcam_overlay_base64
 from rules_engine import build_layer1_rules
 from shap_explainer import shap_explain_patient
@@ -40,14 +40,44 @@ except Exception as exc:
 else:
     _TF_ERR = None
 
+# ── Fundus pre-filter ────────────────────────────────────────────────
+def _is_likely_fundus_image(image, min_confidence: float = 0.6):
+    """Fast heuristic: dark corners + warm center. Returns (is_valid, reason)."""
+    from PIL import Image as _PILImage
+    img = image.convert("RGB").resize((256, 256))
+    arr = np.array(img).astype(np.float32)
+    h, w, _ = arr.shape
+    corner_size = 20
+    corners = np.concatenate([
+        arr[:corner_size, :corner_size].reshape(-1, 3),
+        arr[:corner_size, -corner_size:].reshape(-1, 3),
+        arr[-corner_size:, :corner_size].reshape(-1, 3),
+        arr[-corner_size:, -corner_size:].reshape(-1, 3),
+    ])
+    corner_brightness = corners.mean()
+    cy, cx = h // 2, w // 2
+    center_region = arr[cy-60:cy+60, cx-60:cx+60].reshape(-1, 3)
+    r_mean, g_mean, b_mean = center_region.mean(axis=0)
+    warm_ratio = r_mean / (b_mean + 1e-6)
+    checks_passed = (1 if corner_brightness < 40 else 0) + (1 if warm_ratio > 1.4 else 0)
+    confidence = checks_passed / 2
+    is_valid = confidence >= min_confidence
+    reason = (
+        "Image does not appear to be a retinal fundus photograph "
+        "(missing dark circular border and/or warm color profile typical of fundus images)."
+        if not is_valid else "OK"
+    )
+    return is_valid, reason
+
+
 # ── Paths ─────────────────────────────────────────────────────────────
 BASE_DIR         = Path(__file__).resolve().parent.parent
 IMAGE_MODEL_PATH = BASE_DIR / "cvd_model_best.keras"
-TABULAR_DIR      = BASE_DIR / "tabular_model_outputs"
+TABULAR_DIR      = BASE_DIR / "cvd_models"
 
 # Configurable retina validation threshold.
-# 0.50 = permissive | 0.60 = recommended default | 0.70 = strict
-RETINA_THRESHOLD: float = 0.60
+# 0.57 = 57% - 60% confidence range default
+RETINA_THRESHOLD: float = 0.57
 
 # ── App ───────────────────────────────────────────────────────────────
 app = FastAPI(title="CVD Risk Prediction API", version="3.0.0")
@@ -71,24 +101,47 @@ if tf is not None:
 else:
     print(f"[WARN] TensorFlow unavailable: {_TF_ERR}")
 
+# ── Ensemble tabular models (cvd_models/) ─────────────────────────────
+cvd_models_cfg   = None
+cvd_xgb_model    = None
+cvd_lgb_model    = None
+cvd_mlp_model    = None
+cvd_rf_model     = None
+cvd_scaler       = None
+
 tabular_model = None
-scaler        = None
-feature_cols  = None
 
-_tab_model_path = TABULAR_DIR / "tabular_best_model.pkl"
-_scaler_path    = TABULAR_DIR / "tabular_scaler.pkl"
-_feat_path      = TABULAR_DIR / "tabular_feature_cols.pkl"
+_cfg_path    = TABULAR_DIR / "model_config.json"
+_scaler_path = TABULAR_DIR / "robust_scaler.pkl"
+_xgb_path    = TABULAR_DIR / "xgb_cvd_model.json"
+_lgb_path    = TABULAR_DIR / "lgb_cvd_model.txt"
+_mlp_path    = TABULAR_DIR / "mlp_cvd_model.pkl"
+_rf_path     = TABULAR_DIR / "rf_cvd_model.pkl"
 
-if _tab_model_path.exists() and _scaler_path.exists() and _feat_path.exists():
+_ensemble_ok = all(p.exists() for p in [_cfg_path, _scaler_path, _xgb_path, _lgb_path, _mlp_path, _rf_path])
+if _ensemble_ok:
     try:
-        tabular_model = joblib.load(str(_tab_model_path))
-        scaler        = joblib.load(str(_scaler_path))
-        feature_cols  = joblib.load(str(_feat_path))
-        print("[OK] Tabular model loaded")
-    except Exception as e:
-        print(f"[WARN] Tabular model failed: {e}")
+        with open(_cfg_path, "r") as _f:
+            cvd_models_cfg = json.load(_f)
+        cvd_scaler   = joblib.load(str(_scaler_path))
+
+        import xgboost as _xgb
+        import lightgbm as _lgb
+
+        cvd_xgb_model = _xgb.XGBClassifier()
+        cvd_xgb_model.load_model(str(_xgb_path))
+        cvd_lgb_model = _lgb.Booster(model_file=str(_lgb_path))
+        cvd_mlp_model = joblib.load(str(_mlp_path))
+        cvd_rf_model = joblib.load(str(_rf_path))
+
+        tabular_model = CVDEnsemble(
+            cvd_models_cfg, cvd_scaler, cvd_xgb_model, cvd_lgb_model, cvd_mlp_model, cvd_rf_model
+        )
+        print("[OK] CVD ensemble models loaded from cvd_models/")
+    except Exception as _e:
+        print(f"[WARN] CVD ensemble load failed: {_e}")
 else:
-    print("[WARN] Tabular model files not found in tabular_model_outputs/")
+    print("[WARN] cvd_models/ ensemble files not found; prediction unavailable")
 
 # BioGPT — loaded once at startup; Layer 3 returns null if unavailable
 bio_gpt = BioGPSummarizer()
@@ -98,56 +151,56 @@ bio_gpt.load()
 diagnosis_engine = DiagnosisEngine()
 diagnosis_engine.load()
 
-MODEL_BACKEND = "tensorflow" if image_model is not None else "heuristic"
+MODEL_BACKEND = "tensorflow" if image_model is not None else "unavailable"
 print(f"Backend: {MODEL_BACKEND}")
 
 
 # ── Helpers ───────────────────────────────────────────────────────────
-def _build_shap_row(payload: dict):
-    """Build the 19-feature Framingham vector for SHAP from form payload."""
-    age          = float(payload.get("age", 0))
-    gender       = int(payload.get("gender", 1))
-    height       = float(payload.get("height", 170))
-    weight       = float(payload.get("weight", 70))
-    systolic_bp  = float(payload.get("systolic_bp", 120))
-    diastolic_bp = float(payload.get("diastolic_bp", 80))
-    cholesterol  = int(payload.get("cholesterol", 1))
-    glucose      = int(payload.get("glucose", 1))
-    smoking      = int(payload.get("smoking", 0))
-    alcohol      = int(payload.get("alcohol", 0))
-    active       = int(payload.get("active", 1))
-    return build_framingham_features(
-        age, gender, height, weight,
-        systolic_bp, diastolic_bp,
-        cholesterol, glucose, smoking, alcohol, active,
-    )
+from cvd_pipeline import build_cvd_features as _build_cvd_features
 
-FRAMINGHAM_FEATURE_NAMES = [
-    "male", "age", "education", "currentSmoker", "cigsPerDay",
-    "BPMeds", "prevalentStroke", "prevalentHyp", "diabetes",
-    "totChol", "sysBP", "diaBP", "BMI", "heartRate", "glucose",
-    "pulse_pressure", "smoker_intensity", "chol_age_ratio", "hyp_diabetes",
-]
+def _build_shap_row(payload: dict):
+    """Build the 27-feature CVD vector for SHAP — matches the ensemble training features."""
+    df = _build_cvd_features(
+        float(payload.get("age", 0)),
+        int(payload.get("gender", 1)),
+        float(payload.get("height", 170)),
+        float(payload.get("weight", 70)),
+        float(payload.get("systolic_bp", 120)),
+        float(payload.get("diastolic_bp", 80)),
+        int(payload.get("cholesterol", 1)),
+        int(payload.get("glucose", 1)),
+        int(payload.get("smoking", 0)),
+        int(payload.get("alcohol", 0)),
+        int(payload.get("active", 1)),
+    )
+    return df
 
 
 # ── Endpoints ─────────────────────────────────────────────────────────
 @app.get("/")
 @app.get("/health")
 def health():
+    if image_model is None or tabular_model is None:
+        return JSONResponse(status_code=503, content={"status": "unavailable", "model_backend": MODEL_BACKEND})
     return {"status": "ok", "model_backend": MODEL_BACKEND}
 
 
 @app.post("/validate-retina")
 async def validate_retina_endpoint(
     image:     UploadFile = File(...),
-    threshold: float      = RETINA_THRESHOLD,
+    threshold: Optional[float] = Form(None, ge=0, le=1),
+    query_threshold: Optional[float] = Query(None, alias="threshold", ge=0, le=1),
 ):
     """
     Stage 1 — Retina image confirmation gate.
     Call after file selection, before proceeding to patient form.
     Returns label, confidence, and per-heuristic scores for transparency.
     """
+    if threshold is None:
+        threshold = RETINA_THRESHOLD if query_threshold is None else query_threshold
     from retina_validator import validate as _validate_retina
+    from PIL import Image as _PILImage
+    import numpy as _np
     allowed = {"image/jpeg", "image/png", "image/jpg"}
     if image.content_type not in allowed:
         return JSONResponse(status_code=422, content={
@@ -160,6 +213,21 @@ async def validate_retina_endpoint(
             "valid": False, "label": "non-retina", "confidence": 0.0,
             "message": "File too large. Maximum size is 10MB.",
         })
+
+    # Pre-filter: fast heuristic check before the full validator
+    try:
+        _pil_img = _PILImage.open(io.BytesIO(img_bytes))
+        _pre_valid, _pre_reason = _is_likely_fundus_image(_pil_img)
+        if not _pre_valid:
+            return JSONResponse(status_code=422, content={
+                "valid": False, "label": "non-retina", "confidence": 0.0,
+                "threshold": threshold,
+                "message": _pre_reason,
+                "scores": {},
+            })
+    except Exception as _e:
+        print(f"[WARN] Pre-filter failed: {_e}")
+
     result = _validate_retina(img_bytes, threshold=threshold)
     status = 200 if result.is_retina else 422
     return JSONResponse(status_code=status, content={
@@ -177,23 +245,23 @@ async def predict(
     image:        UploadFile = File(...),
     age:          float = Form(...),
     gender:       int   = Form(...),
-    height:       float = Form(...),
+    height:       float = Form(..., gt=0),
     weight:       float = Form(...),
     systolic_bp:  float = Form(...),
-    diastolic_bp: float = Form(...),
+    diastolic_bp: float = Form(..., gt=0),
     cholesterol:  int   = Form(...),   # 1=normal, 2=above normal, 3=well above normal
     glucose:      int   = Form(...),   # 1=normal, 2=above normal, 3=well above normal
     smoking:      int   = Form(0),     # 0=no, 1=yes
     alcohol:      int   = Form(0),
     active:       int   = Form(1),
-    threshold:    float = Form(RETINA_THRESHOLD),
+    threshold:    float = Form(RETINA_THRESHOLD, ge=0, le=1),
 ):
     """
     Two-stage pipeline:
       Stage 1 — retina validation gate (blocks non-retina images)
       Stage 2 — CVD risk prediction (image model + tabular model)
 
-    Returns prediction + Grad-CAM overlay (null until implemented).
+    Returns prediction and an optional Grad-CAM overlay.
     Call /api/explain separately for SHAP + BioGPT (they can be slow).
     """
     try:
@@ -210,18 +278,22 @@ async def predict(
             payload=payload,
             image_model=image_model,
             tabular_model=tabular_model,
-            scaler=scaler,
-            feature_cols=feature_cols,
             threshold=threshold,
         )
 
-        # Grad-CAM overlay (null until a real implementation is wired in)
-        img_idx = ["Low", "Medium", "High"].index(result["image_model"]["risk"])
-        gradcam = make_gradcam_overlay_base64(
-            image_bytes=img_bytes,
-            image_model=image_model,
-            target_class_idx=img_idx,
-        )
+        # Grad-CAM overlay
+        try:
+            img_idx = ["Low", "Medium", "High"].index(result["image_model"]["risk"])
+            gradcam = make_gradcam_overlay_base64(
+                image_bytes=img_bytes,
+                image_model=image_model,
+                target_class_idx=img_idx,
+            )
+        except Exception as e:
+            import traceback
+            print("GRAD-CAM FAILURE:", str(e))
+            print(traceback.format_exc())
+            gradcam = None
 
         return JSONResponse({
             **result,
@@ -271,15 +343,16 @@ async def explain(request: Request):
         try:
             if tabular_model is not None:
                 X_row = _build_shap_row(inputs)
+                probability = float(tabular_model.predict_proba(X_row)[0, 1])
                 layer2 = shap_explain_patient(
                     tabular_model=tabular_model,
-                    scaler=scaler,
-                    feature_cols=FRAMINGHAM_FEATURE_NAMES,
+                    shap_background=cvd_scaler.center_[None, :],
+                    feature_cols=tabular_model.columns,
                     X_row=X_row,
                     model_backend=MODEL_BACKEND,
                     top_k=10,
-                    risk_label=risk_level,
-                    risk_prob=round(float(body.get("risk_prob", 0)) / 100, 4),
+                    risk_label="High" if probability >= tabular_model.threshold else "Low",
+                    risk_prob=probability,
                 )
         except Exception as e:
             layer2 = {"chart_base64": None, "feature_contributions": [], "error": str(e)}
@@ -363,12 +436,13 @@ async def generate_report_endpoint(request: Request, background_tasks: Backgroun
     tmp_chart = None
     tmp_pdf   = None
     try:
-        body           = await request.json()
-        patient        = body.get("patient", {})
-        layer1         = body.get("layer1", {})
-        layer3_summary = body.get("layer3_summary") or "No diagnosis available."
-        heatmap_b64    = body.get("heatmap_base64")
-        retina_b64     = body.get("retina_base64")
+        body             = await request.json()
+        patient          = body.get("patient", {})
+        layer1           = body.get("layer1", {})
+        layer3_summary   = body.get("layer3_summary") or "No diagnosis available."
+        clinical_summary = body.get("clinical_summary") or body.get("biogpt_summary") or ""
+        heatmap_b64      = body.get("heatmap_base64")
+        retina_b64       = body.get("retina_base64")
 
         # Save heatmap and retina to temp PNGs if provided
         if heatmap_b64:
@@ -393,6 +467,7 @@ async def generate_report_endpoint(request: Request, background_tasks: Backgroun
             output_path=tmp_pdf.name,
             heatmap_path=tmp_chart.name if tmp_chart else None,
             retina_path=tmp_retina.name if tmp_retina else None,
+            clinical_summary=clinical_summary,
         )
 
         patient_name = patient.get("name", "patient").replace(" ", "_")

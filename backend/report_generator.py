@@ -51,6 +51,7 @@ def generate_report(
     retina_path: str = None,
     clinic_name: str = "RetinaVision AI",
     reviewing_clinician: str = None,
+    clinical_summary: str = None,
 ) -> str:
     """
     patient: {"name": str, "id": str, "risk_level": "HIGH"/"MEDIUM"/"LOW"}
@@ -59,6 +60,7 @@ def generate_report(
     layer3_summary: personalized paragraph string (from BioGPT) or HTML from DiagnosisEngine
     heatmap_path: path to a pre-saved Grad-CAM heatmap PNG (optional)
     reviewing_clinician: optional string, e.g. "Dr. Jane Smith, MD"
+    clinical_summary: AI / BioGPT clinical summary text block (optional)
     """
     styles = getSampleStyleSheet()
     styles.add(ParagraphStyle(
@@ -206,7 +208,29 @@ def generate_report(
         ("RIGHTPADDING", (0, 0), (-1, -1), 10),
     ]))
     story.append(summary_box)
-    story.append(Spacer(1, 20))
+    story.append(Spacer(1, 14))
+
+    # --- Clinical Executive Summary (placed below Layer 3 at end of report) ---
+    if clinical_summary and str(clinical_summary).strip():
+        import re
+        story.append(_section_header("Clinical Executive Summary", styles))
+        story.append(Spacer(1, 6))
+        clean_summ = str(clinical_summary)
+        clean_summ = re.sub(r'<br\s*/?>', '<br/>', clean_summ, flags=re.IGNORECASE)
+        clean_summ = re.sub(r'<p[^>]*>', '', clean_summ).replace('</p>', '<br/>')
+        clean_summ = re.sub(r'<div[^>]*>', '', clean_summ).replace('</div>', '')
+        
+        summ_table = Table([[Paragraph(clean_summ, styles["BodyText9"])]], colWidths=[7.0 * inch])
+        summ_table.setStyle(TableStyle([
+            ("BACKGROUND", (0, 0), (-1, -1), colors.HexColor("#F0F7FC")),
+            ("BOX", (0, 0), (-1, -1), 0.75, colors.HexColor("#7FB3D5")),
+            ("TOPPADDING", (0, 0), (-1, -1), 10),
+            ("BOTTOMPADDING", (0, 0), (-1, -1), 10),
+            ("LEFTPADDING", (0, 0), (-1, -1), 10),
+            ("RIGHTPADDING", (0, 0), (-1, -1), 10),
+        ]))
+        story.append(summ_table)
+        story.append(Spacer(1, 16))
 
     # --- Sign-off (only if an actual reviewer is provided) ---
     if reviewing_clinician:

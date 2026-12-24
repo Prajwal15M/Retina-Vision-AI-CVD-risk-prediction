@@ -53,43 +53,60 @@ def _post_check_for_new_claims(text: str, layer1_tests: list[str]) -> None:
 
 def generate_deterministic_summary(patient: Dict[str, Any], risk_level: str) -> str:
     """Generate a clean, clinical-grade narrative summary of the patient's risk profile."""
-    age = patient.get("age", 55)
-    gender_val = patient.get("gender")
-    gender_str = "female" if gender_val == 1 else "male" if gender_val == 2 else "patient"
-    
-    systolic_bp = patient.get("systolic_bp", 120)
+    age          = patient.get("age", 55)
+    gender_val   = patient.get("gender")
+    gender_str   = "female" if gender_val == 1 else "male" if gender_val == 2 else "patient"
+    systolic_bp  = patient.get("systolic_bp", 120)
     diastolic_bp = patient.get("diastolic_bp", 80)
-    cholesterol = patient.get("cholesterol", 1)
-    glucose = patient.get("glucose", 1)
-    smoking = patient.get("smoking", 0)
-    
-    # Analyze contributing risk factors
+    cholesterol  = patient.get("cholesterol", 1)
+    glucose      = patient.get("glucose", 1)
+    smoking      = patient.get("smoking", 0)
+    active       = patient.get("active", 1)
+
+    # Human-readable labels
+    chol_label = {1: "normal", 2: "above-normal", 3: "well above normal"}.get(cholesterol, "unknown")
+    gluc_label = {1: "normal", 2: "above-normal", 3: "well above normal"}.get(glucose, "unknown")
+
+    if systolic_bp >= 160 or diastolic_bp >= 100:
+        bp_desc = f"stage-2 hypertension ({systolic_bp}/{diastolic_bp} mmHg)"
+    elif systolic_bp >= 140 or diastolic_bp >= 90:
+        bp_desc = f"stage-1 hypertension ({systolic_bp}/{diastolic_bp} mmHg)"
+    elif systolic_bp >= 130 or diastolic_bp >= 85:
+        bp_desc = f"prehypertensive blood pressure ({systolic_bp}/{diastolic_bp} mmHg)"
+    else:
+        bp_desc = f"normal blood pressure ({systolic_bp}/{diastolic_bp} mmHg)"
+
+    # Contributing risk factors
     factors = []
     if systolic_bp >= 140 or diastolic_bp >= 90:
-        factors.append("elevated blood pressure")
+        factors.append("hypertension")
     if cholesterol > 1:
-        factors.append("above-normal cholesterol")
+        factors.append(f"{chol_label} cholesterol")
     if glucose > 1:
-        factors.append("elevated glucose")
+        factors.append(f"{gluc_label} glucose levels")
     if smoking == 1:
-        factors.append("active smoking status")
-        
-    risk_desc = {
-        "LOW": "indicates a low overall risk, suggesting the patient is currently on a stable cardiovascular trajectory.",
-        "MEDIUM": "indicates a moderate overall risk, suggesting a need for preventive changes and closer clinical tracking.",
-        "HIGH": "indicates an elevated overall risk, highlighting a critical need for clinical follow-up and risk-factor control."
-    }.get(risk_level.upper(), "indicates a need for standard clinical correlation.")
-    
-    factor_clause = ""
-    if factors:
-        factor_clause = f" Contributing risk factors include {', '.join(factors)}."
-    else:
-        factor_clause = " No major biometric risk factors were flagged in the patient's record."
-        
+        factors.append("active smoking")
+    if active == 0:
+        factors.append("physical inactivity")
+
+    risk_sentence = {
+        "Low":    "The overall cardiovascular risk is classified as Low, suggesting the patient is currently on a stable trajectory.",
+        "Medium": "The overall cardiovascular risk is classified as Moderate, indicating a need for preventive lifestyle changes and closer clinical monitoring.",
+        "High":   "The overall cardiovascular risk is classified as High, highlighting an urgent need for clinical follow-up and aggressive risk-factor management.",
+    }.get(risk_level, "The cardiovascular risk level warrants clinical correlation.")
+
+    factor_clause = (
+        f" Key contributing factors identified include {', '.join(factors)}."
+        if factors else
+        " No major biometric risk factors were flagged from the provided clinical inputs."
+    )
+
     summary = (
-        f"The patient is a {age}-year-old {gender_str} whose fused cardiovascular disease (CVD) risk is classified as {risk_level}. "
-        f"Our integrated neural network and clinical feature analysis {risk_desc}"
-        f"{factor_clause} Continued monitoring, adherence to lifestyle recommendations, and consultation with a healthcare provider are advised."
+        f"The patient is a {age}-year-old {gender_str} presenting with {bp_desc}. "
+        f"{risk_sentence}"
+        f"{factor_clause} "
+        f"Continued monitoring, adherence to prescribed lifestyle modifications, "
+        f"and regular consultation with a healthcare provider are strongly advised."
     )
     return summary
 
@@ -112,6 +129,10 @@ class BioGPSummarizer:
                 model=model,
                 tokenizer=tokenizer,
             )
+            # Apply decoding options once to avoid conflicting per-call defaults.
+            self._pipeline.generation_config.update(
+                max_new_tokens=140, do_sample=False, num_beams=3, early_stopping=True
+            )
             self._available = True
         except Exception as e:
             logger.warning("BioGPT unavailable (%s). Layer 3 will return fallback summary.", e)
@@ -122,9 +143,9 @@ class BioGPSummarizer:
             return generate_deterministic_summary(patient, risk_level)
 
         gender_val = patient.get("gender")
-        if gender_val == 1:
+        if gender_val == 2:
             gender_str = "Male"
-        elif gender_val == 2:
+        elif gender_val == 1:
             gender_str = "Female"
         else:
             gender_str = str(gender_val)
@@ -144,23 +165,36 @@ class BioGPSummarizer:
         )
 
         try:
-            out = self._pipeline(
-                prompt,
-                max_new_tokens=140,
-                do_sample=False,
-                num_beams=3,
-                early_stopping=True,
-                return_full_text=False,
-            )
+            out = self._pipeline(prompt, return_full_text=False)
             text = out[0].get("generated_text") if out else None
-            
-            # If text is empty or low quality (e.g. base model completion artifact of risk categories)
-            if not text or len(text.strip()) < 30 or any(kw in text for kw in ["10%", "20%", "<", ">"]):
+
+            # ── Quality gates ──────────────────────────────────────────────
+            if not text or len(text.strip()) < 30:
                 return generate_deterministic_summary(patient, risk_level)
 
-            # Ensure it's not too long and roughly paragraph-like.
-            text = " ".join(text.split())
-            # Post-check (warn only).
+            text = " ".join(text.split())   # normalise whitespace
+
+            # Detect looping / prompt-echo: BioGPT tends to re-generate its
+            # own prompt fragments ("Risk level:", "Summary:", "Patient facts:")
+            _loop_markers = [
+                "Risk level:", "Summary:", "Patient facts:",
+                "Systolic BP:", "Diastolic BP:", "Cholesterol:",
+                "You are a clinical",
+            ]
+            if sum(text.count(m) for m in _loop_markers) >= 2:
+                return generate_deterministic_summary(patient, risk_level)
+
+            # Reject junk artifacts from the base model
+            if any(kw in text for kw in ["10%", "20%", "<", ">", "http", "=="]):
+                return generate_deterministic_summary(patient, risk_level)
+
+            # Truncate at the first sentence boundary after ~300 chars so we
+            # never return an unreasonably long block to the UI
+            if len(text) > 350:
+                cut = text.rfind(".", 0, 350)
+                if cut > 50:
+                    text = text[: cut + 1]
+
             _post_check_for_new_claims(text, layer1_tests)
             return text
         except Exception as e:

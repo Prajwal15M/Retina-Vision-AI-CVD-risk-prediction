@@ -55,7 +55,40 @@ class DiagnosisEngine:
         layer1: Dict[str, Any],
     ) -> str:
         """Return a structured diagnosis paragraph."""
-        return self._rule_diagnosis(patient, risk_level, image_confidence, tabular_confidence, layer1)
+        if not self._available or self._pipe is None:
+            return self._rule_diagnosis(patient, risk_level, image_confidence, tabular_confidence, layer1)
+
+        try:
+            sys_bp  = float(patient.get("systolic_bp", 0) or 0)
+            dia_bp  = float(patient.get("diastolic_bp", 0) or 0)
+            chol    = int(patient.get("cholesterol", 1) or 1)
+            gluc    = int(patient.get("glucose", 1) or 1)
+            smoking = int(patient.get("smoking", 0) or 0)
+            active  = int(patient.get("active", 1))
+
+            hypothesis = (
+                f"This patient has {risk_level.lower()} cardiovascular risk "
+                f"with BP {sys_bp}/{dia_bp} mmHg, cholesterol category {chol}, "
+                f"glucose category {gluc}, smoking={'yes' if smoking else 'no'}, "
+                f"active={'yes' if active else 'no'}."
+            )
+            result = self._pipe(hypothesis, candidate_labels=_CANDIDATES, multi_label=True)
+            top_labels = [label for label, score in zip(result["labels"], result["scores"]) if score > 0.3]
+            if not top_labels:
+                top_labels = result["labels"][:2]
+
+            # Augment rule-based output with NLI top findings
+            base_html = self._rule_diagnosis(patient, risk_level, image_confidence, tabular_confidence, layer1)
+            nli_html = "<br>".join(f"&#9679; {lbl.title()}" for lbl in top_labels)
+            return base_html.replace(
+                "<h5 class=\"diagnosis-heading\">Affected Regions</h5>",
+                f"<h5 class=\"diagnosis-heading\">AI-Identified Findings</h5>"
+                f"<p class=\"diagnosis-text\">{nli_html}</p>"
+                f"<h5 class=\"diagnosis-heading\">Affected Regions</h5>",
+            )
+        except Exception as exc:
+            logger.warning("DiagnosisEngine NLI failed (%s). Using rule fallback.", exc)
+            return self._rule_diagnosis(patient, risk_level, image_confidence, tabular_confidence, layer1)
 
     # ── Rule-based fallback ───────────────────────────────────────────
     def _rule_diagnosis(self, patient, risk_level, img_conf, tab_conf, layer1) -> str:

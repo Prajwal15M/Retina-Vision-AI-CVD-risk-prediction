@@ -182,6 +182,41 @@ function initThreeBackground() {
 }
 
 // ============================================
+// THEME TOGGLE
+// ============================================
+function initTheme() {
+  const root      = document.documentElement;
+  const toggleBtn = document.getElementById('theme-toggle');
+
+  // Inject glow div once
+  let glow = document.querySelector('.theme-glow');
+  if (!glow) {
+    glow = document.createElement('div');
+    glow.className = 'theme-glow';
+    document.body.prepend(glow);
+  }
+
+  // Initial theme: saved > OS preference > dark
+  const saved       = localStorage.getItem('theme');
+  const prefersLight = window.matchMedia('(prefers-color-scheme: light)').matches;
+  root.setAttribute('data-theme', saved || (prefersLight ? 'light' : 'dark'));
+
+  toggleBtn.addEventListener('click', () => {
+    const next    = root.getAttribute('data-theme') === 'dark' ? 'light' : 'dark';
+    const reduced = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+
+    root.setAttribute('data-theme', next);
+    localStorage.setItem('theme', next);
+
+    if (next === 'dark' && !reduced) {
+      glow.classList.remove('flare');
+      void glow.offsetWidth;        // force reflow so animation replays
+      glow.classList.add('flare');
+    }
+  });
+}
+
+// ============================================
 // LOADER
 // ============================================
 function initLoader() {
@@ -649,7 +684,7 @@ function initFormSteps() {
 // ============================================
 // ANALYSIS WORKFLOW
 // ============================================
-const API_BASE_URL = 'http://127.0.0.1:8001';
+const API_BASE_URL = (import.meta.env.VITE_API_BASE_URL || 'http://127.0.0.1:8001').replace(/\/$/, '');
 
 function buildPatientPayload() {
   return {
@@ -985,12 +1020,19 @@ function initReportSection(prediction, uploadedFile) {
   if (_lastUploadedURL) origImg.src = _lastUploadedURL;
 
   const b64 = prediction?.gradcam_overlay_base64;
-  if (b64) {
+  const isValidB64 = typeof b64 === 'string' && b64.trim().length > 0 && b64 !== 'None' && b64 !== 'null';
+
+  if (isValidB64) {
     heatmapImg.src = `data:image/png;base64,${b64}`;
+    heatmapImg.style.display = 'block';
     heatmapImg.classList.remove('hidden');
+    unavail.style.display = 'none';
     unavail.classList.add('hidden');
   } else {
+    heatmapImg.removeAttribute('src');
+    heatmapImg.style.display = 'none';
     heatmapImg.classList.add('hidden');
+    unavail.style.display = 'block';
     unavail.classList.remove('hidden');
   }
 
@@ -1041,7 +1083,7 @@ async function _fetchReportLayers(prediction) {
   if (shap?.chart_base64) {
     shapEl.innerHTML = `
       <img class="shap-chart" src="data:image/png;base64,${shap.chart_base64}" alt="SHAP feature contribution chart" />
-      <p class="report-caption">Red bars increase CVD risk; blue bars decrease it. Values are SHAP contributions from the tabular model.</p>
+      <p class="report-caption">Red bars increase CVD risk; green bars decrease it. Values are SHAP contributions from the tabular model.</p>
     `;
   } else {
     shapEl.innerHTML = '<p class="report-unavail">Feature contribution chart unavailable.</p>';
@@ -1132,7 +1174,7 @@ function _buildSummaryHTML({ riskLevel, prediction, layer1, biogpt, diagnosis })
         <span class="summary-score-val">${imgConf}%</span>
       </div>
       <div class="summary-score-item">
-        <span class="summary-score-label">Tabular Model</span>
+        <span class="summary-score-label">Ensemble Model (XGB · LGB · MLP · RF)</span>
         <span class="summary-score-val">${tabConf}%</span>
       </div>
       <div class="summary-score-item highlight">
@@ -1161,7 +1203,8 @@ let _lastRiskLevel = null;
 function initResultActions() {
   const newScanBtn = document.getElementById('new-scan');
 
-  document.getElementById('results').addEventListener('click', async (e) => {
+  const container = document.getElementById('results') || document;
+  container.addEventListener('click', async (e) => {
     const btn = e.target.closest('#download-pdf-btn');
     if (!btn) return;
 
@@ -1170,18 +1213,39 @@ function initResultActions() {
     const cancelBtn = document.getElementById('cancel-pdf-btn');
     const confirmBtn = document.getElementById('confirm-pdf-btn');
 
+    if (!modal) return;
+
+    modal.classList.remove('hidden');
     modal.classList.add('show');
     input.value = '';
-    input.focus();
+    setTimeout(() => input.focus(), 50);
 
     const cleanupModal = () => {
       modal.classList.remove('show');
+      modal.classList.add('hidden');
       confirmBtn.onclick = null;
       cancelBtn.onclick = null;
+      input.onkeydown = null;
+      modal.onclick = null;
     };
 
     cancelBtn.onclick = () => {
       cleanupModal();
+    };
+
+    modal.onclick = (event) => {
+      if (event.target === modal) {
+        cleanupModal();
+      }
+    };
+
+    input.onkeydown = (event) => {
+      if (event.key === 'Enter') {
+        event.preventDefault();
+        confirmBtn.click();
+      } else if (event.key === 'Escape') {
+        cleanupModal();
+      }
     };
 
     confirmBtn.onclick = async () => {
@@ -1189,22 +1253,25 @@ function initResultActions() {
       cleanupModal();
 
       btn.disabled = true;
+      const originalHTML = btn.innerHTML;
       btn.textContent = 'Generating PDF…';
       try {
-        const p = buildPatientPayload();
         const diagEl = document.getElementById('diagnosis-content');
+        const biogptEl = document.querySelector('.summary-biogpt p');
+        const clinicalSummaryText = biogptEl ? biogptEl.textContent : (_lastExplain?.layer3_biogpt_summary || '');
         
         const body = {
           patient: {
             name:       patientName,
             id:         `CVD-${Date.now()}`,
-            risk_level: _lastRiskLevel || 'Unknown',
+            risk_level: _lastRiskLevel || _lastPrediction?.combined?.risk || 'Unknown',
             risk_percentage: _lastPrediction?.combined?.confidence?.toFixed(1) || '0',
           },
-          layer1:         _lastExplain?.layer1_rules || {},
-          layer3_summary: diagEl ? diagEl.innerHTML : '',
-          heatmap_base64: _lastPrediction?.gradcam_overlay_base64 || null,
-          retina_base64:  _lastUploadedBase64 || null,
+          layer1:           _lastExplain?.layer1_rules || {},
+          layer3_summary:   diagEl ? diagEl.innerHTML : '',
+          clinical_summary: clinicalSummaryText,
+          heatmap_base64:   _lastPrediction?.gradcam_overlay_base64 || null,
+          retina_base64:    _lastUploadedBase64 || null,
         };
         const res = await fetch(`${API_BASE_URL}/api/report/generate`, {
           method: 'POST',
@@ -1217,13 +1284,15 @@ function initResultActions() {
         const a    = document.createElement('a');
         a.href     = url;
         a.download = `CVD_Report_${patientName.replace(/\s+/g, '_')}.pdf`;
+        document.body.appendChild(a);
         a.click();
+        document.body.removeChild(a);
         URL.revokeObjectURL(url);
       } catch (err) {
         alert('PDF download failed: ' + err.message);
       } finally {
         btn.disabled = false;
-        btn.innerHTML = '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg> Download PDF Report';
+        btn.innerHTML = originalHTML;
       }
     };
   });
@@ -1450,6 +1519,7 @@ function initFormValidation() {
 // INIT ALL
 // ============================================
 document.addEventListener('DOMContentLoaded', () => {
+  initTheme();
   initThreeBackground();
   initLoader();
   initNavbar();

@@ -54,7 +54,7 @@ class RetinaValidationResult:
 
 # ── Public entry point ───────────────────────────────────────────────
 
-def validate(image_bytes: bytes, threshold: float = 0.60) -> RetinaValidationResult:
+def validate(image_bytes: bytes, threshold: float = 0.57) -> RetinaValidationResult:
     """
     Validate whether image_bytes is a retinal fundus photograph.
 
@@ -63,7 +63,7 @@ def validate(image_bytes: bytes, threshold: float = 0.60) -> RetinaValidationRes
     image_bytes : bytes
         Raw bytes of the uploaded image (JPG or PNG).
     threshold : float
-        Minimum confidence required to pass. Default 0.60.
+        Minimum confidence required to pass. Default 0.57.
         Raise to be stricter, lower to be more permissive.
 
     Returns
@@ -187,7 +187,7 @@ def validate(image_bytes: bytes, threshold: float = 0.60) -> RetinaValidationRes
     if confidence >= threshold:
         return RetinaValidationResult(
             is_retina=True,
-            confidence=round(confidence, 3),
+            confidence=confidence,
             threshold=threshold,
             label="retina",
             message=f"Image confirmed as retinal fundus photograph "

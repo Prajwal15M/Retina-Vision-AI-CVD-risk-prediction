@@ -2,11 +2,7 @@
 
 Computes SHAP values for the tabular feature vector at inference time.
 
-Because your current backend (`backend/cvd_pipeline.py`) uses a *scikit-learn*-style
-model only inside `predict_cvd`, we compute SHAP here with conservative fallbacks:
-
-- If SHAP is available and we can detect a supported model, use TreeExplainer.
-- Otherwise, fall back to a deterministic pseudo-explanation so the API never fails.
+The tabular ensemble uses KernelExplainer with a training-median baseline.
 
 Outputs:
 - base64-encoded bar chart image
@@ -61,7 +57,8 @@ def _plot_shap_bars(
 
     names  = [p[0] for p in sorted_pairs]
     values = [p[1] for p in sorted_pairs]
-    fvals  = feat_vals[::-1][:top_k][::-1] if feat_vals is not None else [None] * len(names)
+    by_name = dict(zip((name for name, _ in shap_pairs), feat_vals)) if feat_vals is not None else {}
+    fvals = [by_name.get(name) for name in names]
 
     # Labels: "Feature Name  (raw_value)"
     labels = [
@@ -99,7 +96,7 @@ def _plot_shap_bars(
     ax.tick_params(axis="y", labelsize=10.5)
     ax.tick_params(axis="x", labelsize=9.5)
 
-    fig.suptitle("Patient CVD Risk — Feature Contribution Analysis",
+    fig.suptitle("Tabular CVD Risk — Feature Contribution Analysis",
                  fontsize=15, fontweight="bold", y=1.015, color="#2c3e50")
 
     risk_color = "#e74c3c" if risk_label.lower() == "high" else (
@@ -109,7 +106,7 @@ def _plot_shap_bars(
     if risk_prob > 0:
         subtitle += f"   |   Risk Probability: {risk_prob * 100:.1f}%"
     if base_value > 0:
-        subtitle += f"   |   Base rate: {base_value:.1%}"
+        subtitle += f"   |   Baseline: {base_value:.1%}"
     ax.set_title(subtitle, fontsize=10.5, color=risk_color, fontweight="bold", pad=14)
 
     red_patch   = mpatches.Patch(color="#e74c3c", label="Increases risk")
@@ -135,8 +132,7 @@ def shap_explain_patient(
 ) -> Dict[str, Any]:
     """Return {chart_base64, feature_contributions}.
 
-    If SHAP fails for any reason, returns a safe fallback with
-    `feature_contributions` based on simple scaling of feature values.
+    Report unavailable explanations explicitly.
     """
 
     # Normalize X_row
@@ -172,8 +168,9 @@ def shap_explain_patient(
             if explainer is None:
                 # Fallback to KernelExplainer (can be slow).
                 if shap_background is None:
-                    # Small background from current row repeated.
-                    shap_background = np.repeat(X_scaled, repeats=25, axis=0)
+                    # Use a zero baseline — NOT the current patient row.
+                    # Repeating the patient row makes every SHAP value zero by definition.
+                    shap_background = np.zeros_like(X_scaled)
                 explainer = shap.KernelExplainer(lambda z: tabular_model.predict_proba(z)[:, 1], shap_background)
 
             shap_values = explainer.shap_values(X_scaled)
@@ -201,34 +198,9 @@ def shap_explain_patient(
                     {"feature": f, "value": v} for f, v in shap_pairs
                 ],
                 "method": "shap",
+                "base_value": base_value,
                 "model_backend": model_backend,
             }
 
     except Exception as e:
-        # Never break API.
-        pass
-
-    # ---- Safe deterministic fallback (never raises)
-    # Normalize feature values to pseudo-contributions.
-    x = x_vec.astype(float)
-    if x.size == 0:
-        shap_pairs = []
-    else:
-        # center & scale
-        centered = x - float(x.mean())
-        scale = float(np.std(centered) + 1e-9)
-        pseudo = centered / scale
-        shap_pairs = [(feature_cols[i], float(pseudo[i])) for i in range(len(feature_cols))]
-
-    chart_base64 = _plot_shap_bars(
-        shap_pairs, feat_vals=list(x_vec), top_k=top_k,
-        risk_label=risk_label, risk_prob=risk_prob,
-    )
-
-    return {
-        "chart_base64": chart_base64,
-        "feature_contributions": [{"feature": f, "value": v} for f, v in shap_pairs],
-        "method": "fallback",
-        "model_backend": model_backend,
-    }
-
+        return {"chart_base64": None, "feature_contributions": [], "error": str(e)}

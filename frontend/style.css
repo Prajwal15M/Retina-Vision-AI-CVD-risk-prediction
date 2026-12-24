@@ -2150,6 +2150,13 @@ img {
   padding: 24px;
 }
 
+.hidden,
+#gradcam-heatmap.hidden,
+#gradcam-unavailable.hidden,
+.gradcam-unavailable.hidden {
+  display: none !important;
+}
+
 .gradcam-divider {
   width: 1px;
   background: var(--border-color);
@@ -2594,4 +2601,169 @@ select.invalid {
 
 .upload-formats {
   user-select: none;
+}
+
+/* ======================================
+   Light / Dark Theme Toggle
+   ====================================== */
+
+/* Light theme overrides */
+[data-theme="light"] {
+  --bg-primary:    #f4f6f9;
+  --bg-secondary:  #eef0f5;
+  --bg-card:       rgba(255, 255, 255, 0.85);
+  --bg-card-hover: rgba(255, 255, 255, 0.95);
+
+  --text-primary:   #0f1117;
+  --text-secondary: #3d4452;
+  --text-muted:     #6b7280;
+
+  --border-color: rgba(0, 0, 0, 0.08);
+  --border-glow:  rgba(0, 200, 220, 0.25);
+
+  --shadow-sm: 0 2px 8px rgba(0, 0, 0, 0.08);
+  --shadow-md: 0 8px 32px rgba(0, 0, 0, 0.12);
+  --shadow-lg: 0 16px 64px rgba(0, 0, 0, 0.16);
+}
+
+/* Smooth crossfade on theme switch */
+body,
+#navbar,
+.feature-card,
+.detail-card,
+.report-card,
+.upload-zone,
+.preview-zone,
+.timeline-content,
+.result-main,
+.explain-card,
+.stepper,
+.form-group input,
+.form-group select,
+footer {
+  transition:
+    background-color 0.5s ease,
+    border-color     0.5s ease,
+    color            0.5s ease,
+    box-shadow       0.5s ease;
+}
+
+/* Light mode: white background on canvas-covered body */
+[data-theme="light"] body {
+  background: var(--bg-primary);
+}
+
+[data-theme="light"] #bg-canvas {
+  opacity: 0.08;
+}
+
+[data-theme="light"] #navbar.scrolled {
+  background: rgba(244, 246, 249, 0.92);
+}
+
+[data-theme="light"] .upload-zone {
+  border-color: rgba(0, 180, 200, 0.25);
+  background: rgba(0, 180, 200, 0.03);
+}
+
+[data-theme="light"] .form-group input,
+[data-theme="light"] .form-group select,
+[data-theme="light"] .stepper {
+  background: rgba(0, 0, 0, 0.03);
+  border-color: rgba(0, 0, 0, 0.1);
+  color: var(--text-primary);
+}
+
+[data-theme="light"] .form-group select option {
+  background: #fff;
+  color: #0f1117;
+}
+
+[data-theme="light"] .gauge-svg path:first-child {
+  stroke: rgba(0, 0, 0, 0.08);
+}
+
+/* --- Theme toggle button --- */
+.theme-toggle {
+  display: grid;
+  place-items: center;
+  width: 36px;
+  height: 36px;
+  border-radius: 999px;
+  border: 1px solid var(--border-color);
+  background: var(--bg-card);
+  color: var(--text-primary);
+  cursor: pointer;
+  transition: border-color 0.2s ease, transform 0.15s ease, background-color 0.5s ease;
+  flex-shrink: 0;
+}
+
+.theme-toggle:hover {
+  transform: scale(1.08);
+  border-color: var(--accent-cyan);
+}
+
+/* Show sun in dark mode, moon in light mode */
+.theme-toggle .icon-moon { display: none; }
+[data-theme="light"] .theme-toggle .icon-sun  { display: none; }
+[data-theme="light"] .theme-toggle .icon-moon { display: block; }
+
+/* --- Ambient glow (lamp effect) --- */
+.theme-glow {
+  position: fixed;
+  top: -10%;
+  left: 50%;
+  transform: translateX(-60%);
+  width: 60vw;
+  max-width: 700px;
+  aspect-ratio: 1 / 1;
+  border-radius: 50%;
+  pointer-events: none;
+  z-index: 0;
+  background: radial-gradient(
+    circle,
+    rgba(0, 240, 255, 0.45) 0%,
+    rgba(124, 58, 237, 0.18) 40%,
+    transparent 70%
+  );
+  filter: blur(60px);
+  opacity: 0;
+  transition: opacity 0.5s ease;
+}
+
+[data-theme="dark"] .theme-glow  { opacity: 0.3; }
+[data-theme="light"] .theme-glow { opacity: 0; }
+
+.theme-glow.flare {
+  animation: glow-flare 850ms ease-out forwards;
+}
+
+@keyframes glow-flare {
+  0%   { opacity: 0; }
+  30%  { opacity: 0.85; }
+  100% { opacity: 0.3; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .theme-glow,
+  .theme-glow.flare {
+    animation: none !important;
+    transition: none !important;
+  }
+  body,
+  #navbar,
+  .feature-card,
+  .detail-card,
+  .report-card,
+  .upload-zone,
+  .preview-zone,
+  .timeline-content,
+  .result-main,
+  .explain-card,
+  .stepper,
+  .form-group input,
+  .form-group select,
+  footer {
+    transition: none !important;
+  }
 }

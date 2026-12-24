@@ -53,6 +53,15 @@
         <a href="#upload" class="nav-link" data-section="upload">Analysis</a>
         <a href="#footer" class="nav-link" data-section="footer">Contact</a>
       </div>
+      <button id="theme-toggle" aria-label="Toggle theme" class="theme-toggle">
+        <svg class="icon-sun" viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2">
+          <circle cx="12" cy="12" r="5"/>
+          <path d="M12 1v2M12 21v2M4.22 4.22l1.42 1.42M18.36 18.36l1.42 1.42M1 12h2M21 12h2M4.22 19.78l1.42-1.42M18.36 5.64l1.42-1.42"/>
+        </svg>
+        <svg class="icon-moon" viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2">
+          <path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"/>
+        </svg>
+      </button>
       <button class="nav-cta" id="nav-cta">Start Screening</button>
       <button class="mobile-toggle" id="mobile-toggle" aria-label="Toggle menu">
         <span></span><span></span><span></span>
@@ -516,24 +525,24 @@
 
           <div class="result-details">
             <div class="detail-card">
-              <h4>Retinal Analysis</h4>
+              <h4>Model Results</h4>
               <div class="detail-item">
-                <span>Vessel Tortuosity</span>
+                <span>Image class confidence</span>
                 <div class="detail-bar"><div class="detail-fill" id="vessel-tortuosity" style="width:0%"></div></div>
                 <span class="detail-val" id="vessel-tortuosity-val"><span class="skeleton-text">Pending...</span></span>
               </div>
               <div class="detail-item">
-                <span>AV Ratio</span>
+                <span>Tabular score</span>
                 <div class="detail-bar"><div class="detail-fill" id="av-ratio" style="width:0%"></div></div>
                 <span class="detail-val" id="av-ratio-val"><span class="skeleton-text">Pending...</span></span>
               </div>
               <div class="detail-item">
-                <span>Optic Disc Health</span>
+                <span>High class probability</span>
                 <div class="detail-bar"><div class="detail-fill green" id="optic-disc" style="width:0%"></div></div>
                 <span class="detail-val" id="optic-disc-val"><span class="skeleton-text">Pending...</span></span>
               </div>
               <div class="detail-item">
-                <span>Hemorrhage Detection</span>
+                <span>Combined score</span>
                 <div class="detail-bar"><div class="detail-fill" id="hemorrhage" style="width:0%"></div></div>
                 <span class="detail-val" id="hemorrhage-val"><span class="skeleton-text">Pending...</span></span>
               </div>
@@ -564,8 +573,8 @@
                 <div class="gradcam-panel">
                   <span class="gradcam-label">Model Attention Heatmap</span>
                   <div class="gradcam-img-wrap" id="gradcam-heatmap-wrap">
-                    <img id="gradcam-heatmap" alt="Grad-CAM heatmap overlay" />
-                    <div class="gradcam-unavailable hidden" id="gradcam-unavailable">Heatmap unavailable for this image</div>
+                    <img id="gradcam-heatmap" class="hidden" alt="Grad-CAM heatmap overlay" style="display: none;" />
+                    <div class="gradcam-unavailable hidden" id="gradcam-unavailable" style="display: none;">Heatmap unavailable for this image</div>
                   </div>
                 </div>
               </div>

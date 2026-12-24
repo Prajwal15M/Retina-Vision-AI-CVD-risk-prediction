@@ -36,3 +36,12 @@ tabular_model_outputs/
 # Presentation files
 *.pptx
 
+# Local data, submission packages and recording workspace
+/Testing Images/
+/CD_Submission/
+/DVD_Submission/
+/DVD_Submission.zip
+/execution_video/
+/.cvd-sync/
+*.log
+
